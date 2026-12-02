@@ -15,7 +15,10 @@ import sqlite3
 import json
 import hmac
 import hashlib
+import re
+import uuid
 from datetime import date, datetime
+from datetime import timedelta, timezone
 from functools import wraps
 from flask import Flask, request, jsonify, render_template, session, redirect, url_for, g
 from messages import SAVINGS_MESSAGES
@@ -211,6 +214,19 @@ def init_db():
             updated TEXT NOT NULL
         )
     """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS abap_records (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user TEXT NOT NULL,
+            kind TEXT NOT NULL,
+            payload TEXT NOT NULL,
+            created TEXT NOT NULL
+        )
+    """)
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_abap_records_user_kind "
+        "ON abap_records(user, kind, id)"
+    )
     conn.commit()
 
     # Migrate older single-user DBs.
@@ -574,8 +590,311 @@ def logout():
 @app.route("/")
 @login_required
 def index():
+    return render_template("abap_home.html", username=current_user())
+
+
+@app.route("/budget")
+@login_required
+def budget():
     return render_template("index.html", messages=SAVINGS_MESSAGES,
                            username=current_user(), is_admin=(current_user() == ADMIN_USER))
+
+
+ABAP_RECORD_FIELDS = {
+    "ricefw": {
+        "allowed": {"project", "ricefw_id", "title", "module", "stage",
+                    "priority", "due_date", "description", "functional_email",
+                    "walk_start", "walk_duration"},
+        "required": {"ricefw_id", "title", "functional_email"},
+        "choices": {
+            "module": {"FI", "CO", "MM", "SD", "PP", "PM", "WM/EWM",
+                       "TM", "TR", "HR/HCM", "BASIS", "Other"},
+            "stage": {"Assigned", "Scheduled to FD Walkthrough", "In Development",
+                      "Done (UT not done)", "Done (UT Done)"},
+            "priority": {"Low", "Medium", "High", "Critical"},
+            "walk_duration": {"30", "45", "60", "90", "120"},
+        },
+    },
+    "task": {
+        "allowed": {"title", "status", "priority", "due_date", "ricefw_id", "blocker"},
+        "required": {"title"},
+        "choices": {
+            "status": {"To Do", "In Progress", "Waiting On", "Done"},
+            "priority": {"Low", "Medium", "High", "Critical"},
+        },
+    },
+    "transport": {
+        "allowed": {"tr_number", "description", "ricefw_id", "environment",
+                    "status", "sequence"},
+        "required": {"tr_number"},
+        "choices": {
+            "environment": {"DEV", "QAS", "PRD"},
+            "status": {"Modifiable", "Released", "Imported to QAS", "Imported to PRD"},
+        },
+    },
+    "reminder": {
+        "allowed": {"title", "due_date"},
+        "required": {"title", "due_date"},
+        "choices": {},
+    },
+    "effort": {
+        "allowed": {"work_date", "ricefw_id", "activity", "hours", "summary"},
+        "required": {"work_date", "activity", "hours", "summary"},
+        "choices": {
+            "activity": {"Development", "Unit Test", "Code Review",
+                         "FD Walkthrough", "Defect Fix", "Support", "Other"},
+        },
+    },
+}
+
+RICEFW_FINAL_STAGES = {"Done (UT not done)", "Done (UT Done)"}
+RICEFW_STATUS_MIGRATION = {
+    "Spec / FD Review": "Assigned",
+    "Unit Test (UT)": "In Development",
+    "Code Review / ATC": "In Development",
+    "Ready for SIT": "In Development",
+    "SIT Execution": "In Development",
+    "UAT": "In Development",
+    "PRD Cutover / Closed": "Done (UT Done)",
+}
+EMAIL_RE = re.compile(
+    r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@"
+    r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+    r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$"
+)
+
+
+def validate_abap_payload(kind, payload, partial=False):
+    schema = ABAP_RECORD_FIELDS.get(kind)
+    if schema is None:
+        return None, "Unknown ABAP tool."
+    if not isinstance(payload, dict):
+        return None, "Expected a JSON object."
+    if not payload or set(payload) - schema["allowed"]:
+        return None, "One or more fields are not supported."
+    if not partial and schema["required"] - payload.keys():
+        return None, "Complete all required fields."
+
+    cleaned = {}
+    for key, value in payload.items():
+        if not isinstance(value, str):
+            return None, f"{key} must be text."
+        value = value.strip()
+        if key in schema["required"] and not value:
+            return None, f"{key} is required."
+        if len(value) > 500:
+            return None, f"{key} must be 500 characters or fewer."
+        if key in schema["choices"] and value and value not in schema["choices"][key]:
+            return None, f"Invalid {key} value."
+        if key == "functional_email" and value and not EMAIL_RE.fullmatch(value):
+            return None, "Enter a valid functional email address."
+        if key in {"due_date", "work_date"} and value:
+            try:
+                date.fromisoformat(value)
+            except ValueError:
+                return None, "Date must use YYYY-MM-DD format."
+        if kind == "effort" and key == "hours":
+            try:
+                hours = float(value)
+            except ValueError:
+                return None, "Hours must be a number."
+            if not 0 < hours <= 24:
+                return None, "Hours must be greater than 0 and no more than 24."
+            cleaned[key] = format(hours, "g")
+            continue
+        if key == "walk_start" and value:
+            try:
+                datetime.fromisoformat(value)
+            except ValueError:
+                return None, "Walkthrough start must be a valid date and time."
+        cleaned[key] = value
+    return cleaned, None
+
+
+@app.route("/api/abap/data")
+@login_required
+def abap_data():
+    conn = get_db()
+    rows = conn.execute(
+        "SELECT id, kind, payload, created FROM abap_records "
+        "WHERE user=? ORDER BY id DESC", (current_user(),)
+    ).fetchall()
+    records = {kind: [] for kind in ABAP_RECORD_FIELDS}
+    for row in rows:
+        record = json.loads(row["payload"])
+        if row["kind"] == "ricefw":
+            previous_stage = record.get("stage")
+            record["stage"] = RICEFW_STATUS_MIGRATION.get(
+                previous_stage,
+                previous_stage if previous_stage in ABAP_RECORD_FIELDS["ricefw"]["choices"]["stage"]
+                else "Assigned",
+            )
+        record.update({"id": row["id"], "created": row["created"]})
+        records[row["kind"]].append(record)
+    scratchpad = get_user_setting(conn, current_user(), "abap_scratchpad", "")
+    invitation_cc = get_user_setting(conn, current_user(), "abap_invitation_cc", "")
+    return jsonify({
+        "records": records,
+        "scratchpad": scratchpad,
+        "invitation_cc": invitation_cc,
+    })
+
+
+@app.route("/api/abap/<kind>", methods=["POST"])
+@login_required
+def create_abap_record(kind):
+    payload, error = validate_abap_payload(kind, request.get_json(silent=True) or {})
+    if error:
+        return jsonify({"error": error}), 400
+    if kind == "ricefw":
+        payload.setdefault("stage", "Assigned")
+    conn = get_db()
+    created = datetime.now().isoformat(timespec="seconds")
+    cursor = conn.execute(
+        "INSERT INTO abap_records (user, kind, payload, created) VALUES (?,?,?,?)",
+        (current_user(), kind, json.dumps(payload), created),
+    )
+    conn.commit()
+    payload.update({"id": cursor.lastrowid, "created": created})
+    return jsonify(payload), 201
+
+
+@app.route("/api/abap/<kind>/<int:record_id>", methods=["PATCH", "DELETE"])
+@login_required
+def update_abap_record(kind, record_id):
+    if kind not in ABAP_RECORD_FIELDS:
+        return jsonify({"error": "Unknown ABAP tool."}), 404
+    conn = get_db()
+    row = conn.execute(
+        "SELECT payload FROM abap_records WHERE id=? AND user=? AND kind=?",
+        (record_id, current_user(), kind),
+    ).fetchone()
+    if row is None:
+        return jsonify({"error": "Record not found."}), 404
+    if request.method == "DELETE":
+        conn.execute(
+            "DELETE FROM abap_records WHERE id=? AND user=? AND kind=?",
+            (record_id, current_user(), kind),
+        )
+        conn.commit()
+        return jsonify({"ok": True})
+
+    payload, error = validate_abap_payload(
+        kind, request.get_json(silent=True) or {}, partial=True
+    )
+    if error:
+        return jsonify({"error": error}), 400
+    current = json.loads(row["payload"])
+    current.update(payload)
+    if kind == "ricefw" and "stage" in payload:
+        if current["stage"] in RICEFW_FINAL_STAGES | {"Scheduled to FD Walkthrough"}:
+            if not current.get("functional_email"):
+                return jsonify({"error": "A functional email is required for this status."}), 400
+        if current["stage"] == "Scheduled to FD Walkthrough":
+            if not current.get("walk_start") or not current.get("walk_duration"):
+                return jsonify({
+                    "error": "A walkthrough date, start time, and duration are required."
+                }), 400
+    conn.execute(
+        "UPDATE abap_records SET payload=? WHERE id=? AND user=? AND kind=?",
+        (json.dumps(current), record_id, current_user(), kind),
+    )
+    conn.commit()
+    return jsonify({"id": record_id, **current})
+
+
+def calendar_text(value):
+    return (str(value).replace("\\", "\\\\").replace(";", "\\;")
+            .replace(",", "\\,").replace("\r\n", "\\n")
+            .replace("\n", "\\n").replace("\r", "\\n"))
+
+
+@app.route("/api/abap/invitation-settings", methods=["POST"])
+@login_required
+def save_abap_invitation_settings():
+    payload = request.get_json(silent=True) or {}
+    cc = payload.get("cc")
+    if not isinstance(cc, str) or len(cc) > 1000:
+        return jsonify({"error": "Enter comma-separated CC email addresses."}), 400
+    addresses = [address.strip() for address in re.split(r"[,;]", cc) if address.strip()]
+    if any(not EMAIL_RE.fullmatch(address) for address in addresses):
+        return jsonify({"error": "Check the CC email addresses and try again."}), 400
+    normalized_cc = ", ".join(dict.fromkeys(addresses))
+    conn = get_db()
+    set_user_setting(conn, current_user(), "abap_invitation_cc", normalized_cc)
+    conn.commit()
+    return jsonify({"cc": normalized_cc})
+
+
+@app.route("/api/abap/ricefw/<int:record_id>/invite.ics")
+@login_required
+def ricefw_calendar_invite(record_id):
+    conn = get_db()
+    row = conn.execute(
+        "SELECT payload FROM abap_records WHERE id=? AND user=? AND kind='ricefw'",
+        (record_id, current_user()),
+    ).fetchone()
+    if row is None:
+        return jsonify({"error": "RICEFW record not found."}), 404
+    record = json.loads(row["payload"])
+    if record.get("stage") != "Scheduled to FD Walkthrough":
+        return jsonify({"error": "This RICEFW has no scheduled FD walkthrough."}), 400
+    try:
+        start = datetime.fromisoformat(record["walk_start"])
+        end = start + timedelta(minutes=int(record["walk_duration"]))
+    except (KeyError, TypeError, ValueError):
+        return jsonify({"error": "Complete the walkthrough date and duration first."}), 400
+
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    title = f"FD walkthrough | {record['ricefw_id']} - {record['title']}"
+    attendees = [
+        f"ATTENDEE;ROLE=REQ-PARTICIPANT;RSVP=TRUE:mailto:{record['functional_email']}"
+    ]
+    cc = get_user_setting(conn, current_user(), "abap_invitation_cc", "")
+    attendees.extend(
+        f"ATTENDEE;ROLE=OPT-PARTICIPANT;RSVP=TRUE:mailto:{address.strip()}"
+        for address in cc.split(",") if address.strip()
+    )
+    lines = [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//ABAP Ops//FD Walkthrough//EN",
+        "CALSCALE:GREGORIAN",
+        "METHOD:PUBLISH",
+        "BEGIN:VEVENT",
+        f"UID:{uuid.uuid4()}@abap-ops",
+        f"DTSTAMP:{stamp}",
+        f"DTSTART:{start.strftime('%Y%m%dT%H%M%S')}",
+        f"DTEND:{end.strftime('%Y%m%dT%H%M%S')}",
+        f"SUMMARY:{calendar_text(title)}",
+        f"DESCRIPTION:{calendar_text('FD walkthrough for ' + record['ricefw_id'])}",
+        *attendees,
+        "END:VEVENT",
+        "END:VCALENDAR",
+    ]
+    content = "\r\n".join(lines) + "\r\n"
+    response = app.response_class(content, mimetype="text/calendar")
+    response.headers["Content-Type"] = "text/calendar; charset=utf-8"
+    filename_id = re.sub(r"[^A-Za-z0-9._-]", "_", record["ricefw_id"])
+    response.headers["Content-Disposition"] = (
+        f'attachment; filename="{filename_id}-fd-walkthrough.ics"'
+    )
+    return response
+
+
+@app.route("/api/abap/scratchpad", methods=["POST"])
+@login_required
+def save_abap_scratchpad():
+    payload = request.get_json(silent=True) or {}
+    text = payload.get("text")
+    if not isinstance(text, str):
+        return jsonify({"error": "Scratchpad text is required."}), 400
+    if len(text) > 50000:
+        return jsonify({"error": "Scratchpad must be 50,000 characters or fewer."}), 400
+    conn = get_db()
+    set_user_setting(conn, current_user(), "abap_scratchpad", text)
+    conn.commit()
+    return jsonify({"ok": True})
 
 
 @app.route("/api/periods")

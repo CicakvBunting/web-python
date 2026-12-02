@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ABAP Ops &amp; RICEFW Command Center</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{color-scheme:dark;--bg:#0b1115;--panel:#111a20;--panel2:#17232a;--line:#26363e;--text:#e5edf0;--muted:#91a2a9;--green:#00d084;--green-soft:#12392f;--blue:#6cb6ff;--amber:#f4bc5c;--red:#ff7f79}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 70% -20%,#12362e 0,transparent 42%),var(--bg);color:var(--text);font:15px/1.5 "DM Sans",sans-serif}
+    button,input,select,textarea{font:inherit}button{cursor:pointer}.shell{max-width:1480px;margin:auto;padding:28px 30px 60px}
+    header{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:4px 0 24px;border-bottom:1px solid var(--line)}
+    .eyebrow,.label{color:var(--muted);font:11px "DM Mono",monospace;letter-spacing:.13em;text-transform:uppercase}
+    h1,h2,h3,p{margin:0}h1{font:700 clamp(28px,4vw,42px)/1.1 "Space Grotesk",sans-serif;letter-spacing:-.04em;margin-top:8px}
+    .subtitle{color:var(--muted);margin-top:7px}.actions{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+    .btn{border:1px solid var(--line);border-radius:8px;padding:9px 13px;color:var(--text);background:var(--panel2);text-decoration:none;font-weight:600;display:inline-flex;align-items:center;gap:7px}
+    .btn:hover{border-color:#52736d;background:#1a2a2b}.btn.primary{background:var(--green);border-color:var(--green);color:#08241b}.btn.ghost{background:transparent}
+    .welcome{display:flex;justify-content:space-between;align-items:end;gap:20px;padding:28px 0 17px}.welcome h2{font:600 23px "Space Grotesk"}
+    .welcome p{color:var(--muted);margin-top:3px}.search{width:min(330px,100%);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;color:var(--text)}
+    .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:10px 0 26px}.stat,.panel{background:linear-gradient(145deg,rgba(23,35,42,.95),rgba(17,26,32,.98));border:1px solid var(--line);border-radius:12px}
+    .stat{padding:16px 18px}.stat strong{display:block;font:600 29px "Space Grotesk";margin-top:6px}.stat span{color:var(--muted);font-size:12px}
+    .tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.panel{padding:18px;min-width:0}.panelhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:15px}
+    h3{font:600 18px "Space Grotesk"}.count{font:12px "DM Mono",monospace;color:var(--green)}
+    .formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-bottom:16px}.formgrid input,.formgrid select,.formgrid textarea,.scratchpad,.reportbox{min-width:0;width:100%;border:1px solid var(--line);border-radius:7px;background:#0d151a;color:var(--text);padding:9px 10px;outline:none}
+    .formgrid input:focus,.formgrid select:focus,.scratchpad:focus{border-color:var(--green)}.formgrid .wide{grid-column:1/-1}.formgrid button{justify-self:start}
+    .records{display:grid;gap:8px}.record{border:1px solid #26363e;border-radius:8px;padding:11px 12px;background:rgba(9,16,20,.48);display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+    .record-main{min-width:0}.record-title{font-weight:600;overflow-wrap:anywhere}.meta{color:var(--muted);font-size:12px;margin-top:3px;overflow-wrap:anywhere}.tag{display:inline-block;color:var(--green);background:var(--green-soft);border-radius:999px;padding:2px 8px;font:11px "DM Mono",monospace;margin:5px 5px 0 0}
+    .record select{border:1px solid var(--line);border-radius:6px;background:var(--panel2);color:var(--text);padding:5px;max-width:125px}.iconbtn{border:0;background:transparent;color:var(--muted);font-size:18px;padding:2px 5px}.iconbtn:hover{color:var(--red)}
+    .record select[data-status-kind="ricefw"]{max-width:min(220px,55vw)}
+    .empty{color:var(--muted);padding:12px 0;font-size:13px}.scratchpad{height:245px;resize:vertical;font:13px/1.6 "DM Mono",monospace}.save-state{font-size:12px;color:var(--muted)}
+    .reportbox{height:145px;resize:vertical;margin:12px 0 8px;font:13px/1.5 "DM Mono",monospace}.help{font-size:12px;color:var(--muted);margin:0 0 12px}
+    .settings-row{display:flex;gap:8px;margin:9px 0 14px}.settings-row input{flex:1;min-width:0;border:1px solid var(--line);border-radius:7px;background:#0d151a;color:var(--text);padding:9px 10px}
+    dialog{width:min(460px,calc(100% - 28px));border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);padding:20px;box-shadow:0 20px 70px #0009}
+    dialog::backdrop{background:#0009;backdrop-filter:blur(3px)}dialog h3{margin-bottom:6px}
+    dialog p{color:var(--muted);font-size:13px;margin:0 0 15px}
+    dialog label{display:block;color:var(--muted);font-size:12px;margin:11px 0 5px}
+    dialog input,dialog select{width:100%;border:1px solid var(--line);border-radius:7px;background:#0d151a;color:var(--text);padding:10px}
+    .dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+    .timeline-panel{grid-column:1/-1}
+    .timeline-controls{display:flex;align-items:center;gap:8px}
+    .timeline-controls .month-label{min-width:175px;text-align:center;font:600 15px "Space Grotesk"}
+    .timeline-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid var(--line);border-radius:10px;overflow:hidden}
+    .timeline-weekday{background:#0d151a;color:var(--muted);font:11px "DM Mono",monospace;text-align:center;text-transform:uppercase;padding:8px 4px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+    .timeline-weekday:last-child{border-right:0}
+    .timeline-day{min-height:112px;padding:7px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:rgba(13,21,26,.62);position:relative;transition:.15s}
+    .timeline-day:nth-child(7n){border-right:0}.timeline-day.drop-target{background:#17382f;outline:2px solid var(--green);outline-offset:-3px}
+    .timeline-day.outside{opacity:.42}.timeline-day.today{box-shadow:inset 0 0 0 1px var(--blue)}
+    .timeline-day-number{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font:12px "DM Mono",monospace;margin-bottom:5px}
+    .timeline-add{border:0;background:transparent;color:var(--muted);font-size:16px;line-height:1;padding:1px 5px;border-radius:5px}
+    .timeline-add:hover{background:var(--panel2);color:var(--green)}
+    .timeline-block{display:block;width:100%;border:1px solid #2d4c43;border-left:3px solid var(--green);border-radius:6px;background:#16312b;color:#dff8ed;padding:5px 6px;margin:4px 0;font-size:11px;line-height:1.25;text-align:left;cursor:grab;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .timeline-block:hover{filter:brightness(1.12)}
+    .timeline-block.walkthrough{border-color:#4d4a2d;border-left-color:var(--amber);background:#332f1d;color:#fff1c2}
+    .timeline-block.done{border-color:#35414a;border-left-color:var(--blue);background:#1b2730;color:#d8ecfa}
+    .timeline-block.dragging{opacity:.45}
+    .timeline-legend{display:flex;gap:14px;flex-wrap:wrap;margin:12px 0 0;color:var(--muted);font-size:12px}
+    .timeline-legend span{display:inline-flex;align-items:center;gap:6px}.legend-dot{width:9px;height:9px;border-radius:3px;background:var(--green)}.legend-dot.walk{background:var(--amber)}.legend-dot.done{background:var(--blue)}
+    .timeline-empty-action{margin-top:5px;border:1px dashed var(--line);width:100%;border-radius:6px;background:transparent;color:var(--muted);padding:5px;font-size:11px}
+    .timeline-empty-action:hover{border-color:var(--green);color:var(--green)}
+    .attention-list{display:grid;gap:10px;max-height:min(56vh,480px);overflow:auto;margin:14px 0}
+    .attention-item{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:12px;border:1px solid var(--line);border-left:3px solid var(--amber);border-radius:8px;background:#0d151a}
+    .attention-item.overdue{border-left-color:var(--red)}.attention-item .attention-copy{min-width:0}.attention-item strong{display:block;overflow-wrap:anywhere}.attention-item p{margin:4px 0 0;color:var(--muted);font-size:12px}
+    .attention-clear{padding:18px;border:1px solid #27624f;border-radius:8px;background:#102a23;color:#c8f4e3}
+    .effort-summary{display:flex;gap:18px;flex-wrap:wrap;margin:8px 0 14px;padding:10px;border:1px solid var(--line);border-radius:8px;background:#0d151a;color:var(--muted);font-size:12px}
+    .effort-summary strong{display:block;color:var(--text);font:600 19px "Space Grotesk";margin-top:2px}
+    .effort-amount{color:var(--green);font:500 12px "DM Mono",monospace;white-space:nowrap}
+    @media(max-width:850px){.timeline-grid{grid-template-columns:repeat(7,145px);overflow-x:auto}.timeline-panel{overflow:hidden}.timeline-scroll{overflow-x:auto}.timeline-day{min-height:100px}}
+    @media(max-width:560px){.offline-fields{grid-template-columns:1fr}.attention-item{flex-direction:column}.timeline-controls .month-label{min-width:130px}}
+    .notice{position:fixed;right:22px;bottom:22px;background:#15372e;border:1px solid #27624f;color:#c8f4e3;padding:11px 15px;border-radius:9px;opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none}.notice.show{opacity:1;transform:none}.notice.error{background:#421f20;border-color:#783939;color:#ffd9d6}
+    footer{margin-top:22px;text-align:center;color:#72838a;font-size:12px}
+    @media(max-width:850px){.shell{padding:20px 16px 45px}.stats{grid-template-columns:repeat(2,1fr)}.tools{grid-template-columns:1fr}}
+    @media(max-width:560px){header,.welcome{align-items:flex-start;flex-direction:column}.welcome{padding-top:22px}.search{width:100%}.formgrid{grid-template-columns:1fr}.formgrid .wide{grid-column:auto}.actions{width:100%}.btn{padding:8px 10px}.stat{padding:13px}}
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div>
+        <div class="eyebrow">ABAP Ops · RICEFW Command Center</div>
+        <h1>Build, track, deliver.</h1>
+        <p class="subtitle">Your day-to-day workspace for SAP development · signed in as {{ username }}</p>
+      </div>
+      <div class="actions">
+        <a class="btn ghost" href="/budget">↗ Budget app</a>
+        <a class="btn" href="/logout">Sign out</a>
+      </div>
+    </header>
+
+    <section class="welcome">
+      <div><h2>Today's focus</h2><p>Keep work items, transports and follow-ups moving.</p></div>
+      <input class="search" id="search" type="search" placeholder="Search your ABAP workspace…" aria-label="Search ABAP records">
+    </section>
+    <section class="stats" aria-label="Workspace summary">
+      <article class="stat"><span>RICEFW IN FLIGHT</span><strong id="stat-ricefw">—</strong></article>
+      <article class="stat"><span>OPEN ACTIONS</span><strong id="stat-tasks">—</strong></article>
+      <article class="stat"><span>TRANSPORT REQUESTS</span><strong id="stat-transports">—</strong></article>
+      <article class="stat"><span>UPCOMING REMINDERS</span><strong id="stat-reminders">—</strong></article>
+    </section>
+
+    <section class="tools">
+      <article class="panel timeline-panel">
+        <div class="panelhead">
+          <div>
+            <h3>RICEFW timeline</h3>
+            <p class="help" style="margin-top:4px">Click a date or drag a RICEFW block to assign it. You can place multiple RICEFWs on one day.</p>
+          </div>
+          <div class="timeline-controls">
+            <button class="btn ghost sm" id="timeline-prev" type="button" title="Previous month" aria-label="Previous month">‹</button>
+            <span class="month-label" id="timeline-month">—</span>
+            <button class="btn ghost sm" id="timeline-next" type="button" title="Next month" aria-label="Next month">›</button>
+            <button class="btn ghost sm" id="timeline-today" type="button">Today</button>
+          </div>
+        </div>
+        <div class="timeline-scroll">
+          <div class="timeline-grid" id="timeline-grid"></div>
+        </div>
+        <div class="timeline-legend">
+          <span><i class="legend-dot"></i>Target / due date</span>
+          <span><i class="legend-dot walk"></i>FD walkthrough</span>
+          <span><i class="legend-dot done"></i>Completed UT</span>
+        </div>
+      </article>
+
+      <article class="panel" style="grid-column:1/-1">
+        <div class="panelhead">
+          <div><h3>Effort log &amp; timesheet</h3><p class="help" style="margin-top:4px">Track development, UT, reviews and support against each RICEFW. Stored with your workspace for monthly reporting.</p></div>
+          <span class="count" id="count-effort">0 entries</span>
+          <button class="btn" id="export-effort" type="button">Export CSV</button>
+        </div>
+        <div class="effort-summary">
+          <div>Total logged<strong id="effort-total">0 h</strong></div>
+          <div>This month<strong id="effort-month-total">0 h</strong></div>
+        </div>
+        <form class="formgrid" data-kind="effort">
+          <input name="work_date" type="date" required aria-label="Work date">
+          <select name="ricefw_id" id="effort-ricefw" aria-label="Linked RICEFW"><option value="">Unlinked work</option></select>
+          <select name="activity" required aria-label="Activity">
+            <option>Development</option><option>Unit Test</option><option>Code Review</option>
+            <option>FD Walkthrough</option><option>Defect Fix</option><option>Support</option><option>Other</option>
+          </select>
+          <input name="hours" type="number" min="0.25" max="24" step="0.25" required placeholder="Hours (e.g. 2.5)" aria-label="Hours">
+          <input name="summary" class="wide" required maxlength="200" placeholder="What did you work on? (e.g. Implemented ALV export)" aria-label="Work summary">
+          <button class="btn primary" type="submit">Log effort</button>
+        </form>
+        <div class="records" id="list-effort"></div>
+      </article>
+
+      <article class="panel">
+        <div class="panelhead"><h3>RICEFW portfolio</h3><span class="count" id="count-ricefw">0 items</span></div>
+        <form class="formgrid" data-kind="ricefw">
+          <input name="ricefw_id" placeholder="RICEFW ID *" required maxlength="80">
+          <input name="title" placeholder="Title *" required maxlength="200">
+          <input name="functional_email" type="email" placeholder="Functional email *" required maxlength="254">
+          <input name="project" placeholder="Project / client" maxlength="120">
+          <select name="module"><option value="">SAP module</option><option>FI</option><option>CO</option><option>MM</option><option>SD</option><option>PP</option><option>PM</option><option>WM/EWM</option><option>TM</option><option>TR</option><option>HR/HCM</option><option>BASIS</option><option>Other</option></select>
+          <select name="priority"><option>Medium</option><option>Low</option><option>High</option><option>Critical</option></select>
+          <input name="due_date" type="date" aria-label="Target due date">
+          <input name="description" class="wide" placeholder="Short note (optional)" maxlength="500">
+          <button class="btn primary" type="submit">Add RICEFW</button>
+        </form>
+        <div class="records" id="list-ricefw"></div>
+      </article>
+
+      <article class="panel">
+        <div class="panelhead"><h3>Action list</h3><span class="count" id="count-task">0 items</span></div>
+        <form class="formgrid" data-kind="task">
+          <input name="title" class="wide" placeholder="Action item *" required maxlength="200">
+          <input name="ricefw_id" placeholder="Linked RICEFW ID" maxlength="80">
+          <input name="due_date" type="date" aria-label="Task due date">
+          <select name="status"><option>To Do</option><option>In Progress</option><option>Waiting On</option><option>Done</option></select>
+          <select name="priority"><option>Medium</option><option>Low</option><option>High</option><option>Critical</option></select>
+          <input name="blocker" class="wide" placeholder="Blocked by / waiting on (optional)" maxlength="200">
+          <button class="btn primary" type="submit">Add action</button>
+        </form>
+        <div class="records" id="list-task"></div>
+      </article>
+
+      <article class="panel">
+        <div class="panelhead"><h3>Transport log</h3><span class="count" id="count-transport">0 items</span></div>
+        <form class="formgrid" data-kind="transport">
+          <input name="tr_number" placeholder="Transport request *" required maxlength="80">
+          <input name="ricefw_id" placeholder="Linked RICEFW ID" maxlength="80">
+          <input name="description" class="wide" placeholder="Description / sequence (e.g. DDIC → code)" maxlength="200">
+          <select name="environment"><option>DEV</option><option>QAS</option><option>PRD</option></select>
+          <select name="status"><option>Modifiable</option><option>Released</option><option>Imported to QAS</option><option>Imported to PRD</option></select>
+          <input name="sequence" placeholder="Sequence order" maxlength="40">
+          <button class="btn primary" type="submit">Log transport</button>
+        </form>
+        <div class="records" id="list-transport"></div>
+      </article>
+
+      <article class="panel">
+        <div class="panelhead"><h3>Reminders &amp; standup</h3><span class="count" id="count-reminder">0 reminders</span></div>
+        <p class="help">Default CC recipients for RICEFW invitation and completion email drafts. Separate multiple addresses with commas.</p>
+        <form id="invitation-settings" class="settings-row">
+          <input id="invitation-cc" type="text" placeholder="cc@example.com, another@example.com" aria-label="Default invitation CC emails">
+          <button class="btn" type="submit">Save CC</button>
+        </form>
+        <form class="formgrid" data-kind="reminder">
+          <input name="title" placeholder="Reminder / follow-up *" required maxlength="200">
+          <input name="due_date" type="date" required aria-label="Reminder date">
+          <button class="btn primary" type="submit">Add reminder</button>
+        </form>
+        <div class="records" id="list-reminder"></div>
+        <div style="border-top:1px solid var(--line);margin:16px 0 14px"></div>
+        <p class="help">Draft a daily update from your action list, then copy it to Teams, Slack or email.</p>
+        <div class="actions"><button class="btn" id="make-report" type="button">Generate standup</button><button class="btn ghost" id="copy-report" type="button">Copy update</button></div>
+        <textarea id="report" class="reportbox" placeholder="Your daily update will appear here…"></textarea>
+      </article>
+
+      <article class="panel" style="grid-column:1/-1">
+        <div class="panelhead"><h3>Developer scratchpad</h3><span class="save-state" id="scratch-state">Saved per account</span></div>
+        <p class="help">Keep debugging notes, table lookups and temporary snippets here. Autosaves to your account.</p>
+        <textarea id="scratchpad" class="scratchpad" maxlength="50000" placeholder="Write a note, table-field lookup, or debugging snippet…"></textarea>
+      </article>
+    </section>
+    <footer>ABAP workspace data is private to your signed-in account. Do not store passwords or secrets in the scratchpad.</footer>
+  </main>
+  <div class="notice" id="notice" role="status" aria-live="polite"></div>
+  <dialog id="ricefw-reminders">
+    <h3 id="reminder-heading">RICEFW reminders</h3>
+    <p id="reminder-summary"></p>
+    <div id="reminder-items" class="attention-list"></div>
+    <div class="dialog-actions">
+      <button id="reminder-close" class="btn primary" type="button">Got it</button>
+    </div>
+  </dialog>
+  <dialog id="workflow-dialog">
+    <form id="workflow-form">
+      <h3 id="workflow-heading">Prepare email</h3>
+      <p id="workflow-description">Confirm the functional contact details.</p>
+      <label for="workflow-email">Functional email</label>
+      <input id="workflow-email" type="email" required maxlength="254">
+      <div id="walkthrough-fields" hidden>
+        <label for="workflow-start">Walkthrough date and start time</label>
+        <input id="workflow-start" type="datetime-local">
+        <label for="workflow-duration">Duration</label>
+        <select id="workflow-duration"><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60" selected>60 minutes</option><option value="90">90 minutes</option><option value="120">120 minutes</option></select>
+      </div>
+      <p id="workflow-cc-note" class="help"></p>
+      <div class="dialog-actions">
+        <button id="workflow-cancel" class="btn ghost" type="button">Cancel</button>
+        <button class="btn primary" type="submit">Save &amp; prepare email</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="timeline-dialog">
+    <form id="timeline-form">
+      <h3 id="timeline-dialog-title">Assign RICEFW</h3>
+      <p id="timeline-dialog-description"></p>
+      <label for="timeline-ricefw">RICEFW</label>
+      <select id="timeline-ricefw" required></select>
+      <label for="timeline-date">Target date</label>
+      <input id="timeline-date" type="date" required>
+      <div class="dialog-actions">
+        <button id="timeline-cancel" class="btn ghost" type="button">Cancel</button>
+        <button class="btn primary" type="submit">Assign date</button>
+      </div>
+    </form>
+  </dialog>
+  <script>
+    const kinds = ["ricefw", "task", "transport", "reminder", "effort"];
+    const ricefwStages = ["Assigned", "Scheduled to FD Walkthrough", "In Development", "Done (UT not done)", "Done (UT Done)"];
+    const emailStages = new Set(["Scheduled to FD Walkthrough", "Done (UT not done)", "Done (UT Done)"]);
+    const ricefwFinalStages = new Set(["Done (UT not done)", "Done (UT Done)"]);
+    let records = {};
+    let invitationCC = "";
+    let pendingWorkflow = null;
+    let noticeTimer;
+    let remindersShown = false;
+    let timelineMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+    const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({
+      "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+    })[char]);
+    function notify(message, error=false) {
+      const box = document.getElementById("notice");
+      box.textContent = message;
+      box.classList.toggle("error", error);
+      box.classList.add("show");
+      clearTimeout(noticeTimer);
+      noticeTimer = setTimeout(() => box.classList.remove("show"), 2600);
+    }
+    async function api(url, options={}) {
+      const response = await fetch(url, {
+        ...options,
+        headers: {"Content-Type":"application/json", ...(options.headers || {})}
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || "Request failed.");
+      return body;
+    }
+    function describe(kind, item) {
+      const title = kind === "ricefw" ? `${item.ricefw_id} · ${item.title}`
+        : kind === "transport" ? item.tr_number
+        : kind === "effort" ? item.summary
+        : item.title;
+      const details = kind === "ricefw"
+        ? [item.project, item.module, item.functional_email, item.due_date && `Due ${item.due_date}`,
+          item.walk_start && `FD walkthrough ${item.walk_start.replace("T", " ")} (${item.walk_duration || 60} min)`,
+          item.description].filter(Boolean).join(" · ")
+        : kind === "task"
+          ? [item.ricefw_id, item.due_date && `Due ${item.due_date}`, item.blocker && `Waiting on ${item.blocker}`].filter(Boolean).join(" · ")
+          : kind === "transport"
+            ? [item.ricefw_id, item.description, item.environment, item.sequence && `Seq ${item.sequence}`].filter(Boolean).join(" · ")
+            : kind === "effort"
+              ? [item.work_date, item.ricefw_id || "Unlinked", item.activity].join(" · ")
+              : item.due_date;
+      return {title, details};
+    }
+    function render(kind) {
+      const list = records[kind] || [];
+      const query = document.getElementById("search").value.trim().toLowerCase();
+      const visible = list.filter(item => JSON.stringify(item).toLowerCase().includes(query));
+      const countLabel = kind === "reminder" ? ["reminder", "reminders"]
+        : kind === "effort" ? ["entry", "entries"] : ["item", "items"];
+      document.getElementById(`count-${kind}`).textContent =
+        `${list.length} ${countLabel[list.length === 1 ? 0 : 1]}`;
+      const root = document.getElementById(`list-${kind}`);
+      if (!visible.length) {
+        root.innerHTML = `<p class="empty">${query ? "No matching records." : "Nothing here yet — add your first item above."}</p>`;
+        return;
+      }
+      root.innerHTML = visible.map(item => {
+        const {title, details} = describe(kind, item);
+        const status = kind === "task" || kind === "transport" ? item.status : kind === "ricefw" ? item.stage : "";
+        const effortAmount = kind === "effort" ? `<span class="effort-amount">${escapeHtml(item.hours)} h</span>` : "";
+        let control = "";
+        if (kind === "ricefw") control = `<select aria-label="RICEFW status" data-status-kind="ricefw" data-status="${item.id}">${ricefwStages.map(x=>`<option value="${escapeHtml(x)}" ${x===item.stage?"selected":""}>${escapeHtml(x)}</option>`).join("")}</select>`;
+        if (kind === "task") control = `<select aria-label="Action status" data-status-kind="task" data-status="${item.id}">${["To Do","In Progress","Waiting On","Done"].map(x=>`<option ${x===item.status?"selected":""}>${x}</option>`).join("")}</select>`;
+        if (kind === "transport") control = `<select aria-label="Transport status" data-status-kind="transport" data-status="${item.id}">${["Modifiable","Released","Imported to QAS","Imported to PRD"].map(x=>`<option ${x===item.status?"selected":""}>${x}</option>`).join("")}</select>`;
+        return `<div class="record" ${kind === "ricefw" ? `id="ricefw-record-${item.id}"` : ""}
+          data-search="${escapeHtml(JSON.stringify(item).toLowerCase())}">
+          <div class="record-main"><div class="record-title">${escapeHtml(title)}</div>
+          ${details ? `<div class="meta">${escapeHtml(details)}</div>` : ""}
+          ${kind === "effort" ? `<div class="meta">${escapeHtml(item.summary)}</div>` : ""}
+          ${status ? `<span class="tag">${escapeHtml(status)}</span>` : ""}
+          ${kind==="task" ? `<span class="tag">${escapeHtml(item.priority || "Medium")}</span>` : ""}
+          </div><div class="actions">${effortAmount}${control}<button class="iconbtn" data-delete="${kind}:${item.id}" aria-label="Delete ${escapeHtml(title)}" title="Delete">×</button></div>
+        </div>`;
+      }).join("");
+    }
+    function renderEffortSummary() {
+      const entries = records.effort || [];
+      const month = toLocalISO(new Date()).slice(0, 7);
+      const total = entries.reduce((sum, item) => sum + Number(item.hours || 0), 0);
+      const monthly = entries.filter(item => item.work_date.startsWith(month))
+        .reduce((sum, item) => sum + Number(item.hours || 0), 0);
+      document.getElementById("effort-total").textContent = `${total.toFixed(2).replace(/\.?0+$/, "")} h`;
+      document.getElementById("effort-month-total").textContent = `${monthly.toFixed(2).replace(/\.?0+$/, "")} h`;
+      const select = document.getElementById("effort-ricefw");
+      const selected = select.value;
+      select.innerHTML = `<option value="">Unlinked work</option>` + (records.ricefw || []).map(item =>
+        `<option value="${escapeHtml(item.ricefw_id)}">${escapeHtml(item.ricefw_id)} · ${escapeHtml(item.title)}</option>`
+      ).join("");
+      select.value = selected;
+    }
+    function updateStats() {
+      const all = records;
+      document.getElementById("stat-ricefw").textContent = (all.ricefw || []).filter(x=>!ricefwFinalStages.has(x.stage)).length;
+      document.getElementById("stat-tasks").textContent = (all.task || []).filter(x=>x.status !== "Done").length;
+      document.getElementById("stat-transports").textContent = (all.transport || []).filter(x=>x.status !== "Imported to PRD").length;
+      const today = new Date().toISOString().slice(0,10);
+      document.getElementById("stat-reminders").textContent = (all.reminder || []).filter(x=>!x.due_date || x.due_date >= today).length;
+    }
+    function toLocalISO(date) {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      const day = String(date.getDate()).padStart(2, "0");
+      return `${year}-${month}-${day}`;
+    }
+    function buildRicefwAlerts(items, now=new Date()) {
+      const today = toLocalISO(now);
+      const dayNumber = value => {
+        const [year, month, day] = value.split("-").map(Number);
+        return Date.UTC(year, month - 1, day) / 86400000;
+      };
+      const alerts = [];
+      (items || []).forEach(item => {
+        const final = ricefwFinalStages.has(item.stage);
+        const title = `${item.ricefw_id} · ${item.title}`;
+        if (item.due_date && item.due_date < today && !final) {
+          const late = dayNumber(today) - dayNumber(item.due_date);
+          alerts.push({
+            id:item.id, title, type:"overdue",
+            message:`Target date was ${item.due_date} (${late} day${late === 1 ? "" : "s"} ago). Review the status or reschedule it on the timeline.`
+          });
+        } else if (item.due_date === today && !final) {
+          alerts.push({
+            id:item.id, title, type:"today",
+            message:"Target date is today. Update the status or move the date if the plan changed."
+          });
+        }
+        if (item.stage === "Scheduled to FD Walkthrough" && item.walk_start) {
+          const start = new Date(item.walk_start);
+          const hours = (start.getTime() - now.getTime()) / 3600000;
+          if (hours < 0) {
+            alerts.push({
+              id:item.id, title, type:"overdue",
+              message:`FD walkthrough time (${item.walk_start.replace("T", " ")}) has passed. Update the status or reschedule the walkthrough.`
+            });
+          } else if (hours <= 24) {
+            alerts.push({
+              id:item.id, title, type:"today",
+              message:`FD walkthrough is coming up${hours < 1 ? " within an hour" : ` in ${Math.ceil(hours)} hour${Math.ceil(hours) === 1 ? "" : "s"}`}.`
+            });
+          }
+        }
+        if (item.stage === "Done (UT not done)") {
+          alerts.push({
+            id:item.id, title, type:"today",
+            message:"Development is marked done, but unit testing is still outstanding. Update to Done (UT Done) when UT is complete."
+          });
+        }
+        if (!final && !item.due_date) {
+          alerts.push({
+            id:item.id, title, type:"today",
+            message:"No target date is assigned. Add one from the RICEFW timeline to make this item schedulable."
+          });
+        }
+        if (item.stage === "Scheduled to FD Walkthrough" && !item.walk_start) {
+          alerts.push({
+            id:item.id, title, type:"overdue",
+            message:"Status says walkthrough scheduled, but no meeting date/time is saved."
+          });
+        }
+      });
+      return alerts;
+    }
+    function showRicefwReminders() {
+      if (remindersShown) return;
+      remindersShown = true;
+      const alerts = buildRicefwAlerts(records.ricefw);
+      const heading = document.getElementById("reminder-heading");
+      const summary = document.getElementById("reminder-summary");
+      const list = document.getElementById("reminder-items");
+      heading.textContent = alerts.length
+        ? `${alerts.length} RICEFW follow-up${alerts.length === 1 ? "" : "s"}`
+        : "RICEFWs are up to date";
+      summary.textContent = alerts.length
+        ? "Review dates and statuses that may need attention. This summary appears whenever you open the workspace."
+        : "No overdue dates or pending RICEFW follow-ups right now.";
+      list.innerHTML = alerts.length ? alerts.map(alert => `
+        <div class="attention-item ${alert.type === "overdue" ? "overdue" : ""}">
+          <div class="attention-copy"><strong>${escapeHtml(alert.title)}</strong><p>${escapeHtml(alert.message)}</p></div>
+          <button type="button" class="btn sm" data-review-ricefw="${alert.id}">Review</button>
+        </div>
+      `).join("") : `<div class="attention-clear">All clear. Your current RICEFWs have no overdue follow-ups.</div>`;
+      const dialog = document.getElementById("ricefw-reminders");
+      if (!dialog.open) dialog.showModal();
+    }
+    function renderTimeline() {
+      const monthName = timelineMonth.toLocaleDateString(undefined, {month:"long", year:"numeric"});
+      document.getElementById("timeline-month").textContent = monthName;
+      const grid = document.getElementById("timeline-grid");
+      const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+      let html = weekdays.map(day => `<div class="timeline-weekday">${day}</div>`).join("");
+      const year = timelineMonth.getFullYear();
+      const month = timelineMonth.getMonth();
+      const first = new Date(year, month, 1);
+      const mondayOffset = (first.getDay() + 6) % 7;
+      const gridStart = new Date(year, month, 1 - mondayOffset);
+      const today = toLocalISO(new Date());
+
+      for (let index = 0; index < 42; index++) {
+        const date = new Date(gridStart);
+        date.setDate(gridStart.getDate() + index);
+        const iso = toLocalISO(date);
+        const outside = date.getMonth() !== month;
+        const ricefws = (records.ricefw || []).filter(item => item.due_date === iso);
+        const walkthroughs = (records.ricefw || []).filter(item =>
+          item.walk_start && item.walk_start.slice(0, 10) === iso
+        );
+        const blocks = [];
+        ricefws.forEach(item => {
+          const done = ricefwFinalStages.has(item.stage);
+          blocks.push(
+            `<button type="button" class="timeline-block ${done ? "done" : ""}"
+              draggable="true" data-ricefw-id="${item.id}" title="${escapeHtml(item.ricefw_id)} · ${escapeHtml(item.title)}">
+              ${escapeHtml(item.ricefw_id)} · ${escapeHtml(item.title)}
+            </button>`
+          );
+        });
+        walkthroughs.forEach(item => {
+          const time = item.walk_start.includes("T") ? item.walk_start.split("T")[1].slice(0, 5) : "";
+          blocks.push(
+            `<button type="button" class="timeline-block walkthrough" data-walkthrough-id="${item.id}"
+              title="${escapeHtml(item.ricefw_id)} FD walkthrough${time ? " at " + time : ""}">
+              ${time ? time + " · " : ""}${escapeHtml(item.ricefw_id)} FD
+            </button>`
+          );
+        });
+        html += `<div class="timeline-day ${outside ? "outside" : ""} ${iso === today ? "today" : ""}"
+          data-date="${iso}">
+          <div class="timeline-day-number">
+            <span>${date.getDate()}</span>
+            <button type="button" class="timeline-add" data-add-date="${iso}" title="Assign RICEFW" aria-label="Assign RICEFW to ${iso}">+</button>
+          </div>
+          ${blocks.join("")}
+        </div>`;
+      }
+      grid.innerHTML = html;
+    }
+    function openTimelineDialog(date, recordId=null) {
+      const select = document.getElementById("timeline-ricefw");
+      select.innerHTML = (records.ricefw || []).map(item =>
+        `<option value="${item.id}" ${String(recordId) === String(item.id) ? "selected" : ""}>
+          ${escapeHtml(item.ricefw_id)} · ${escapeHtml(item.title)}
+        </option>`
+      ).join("");
+      if (!(records.ricefw || []).length) {
+        notify("Create a RICEFW before assigning a timeline date.", true);
+        return;
+      }
+      document.getElementById("timeline-date").value = date || toLocalISO(new Date());
+      document.getElementById("timeline-dialog-description").textContent =
+        `Assign one RICEFW to ${document.getElementById("timeline-date").value}. Multiple RICEFWs can share this date.`;
+      document.getElementById("timeline-dialog").showModal();
+    }
+    async function assignRicefwDate(recordId, date) {
+      try {
+        await api(`/api/abap/ricefw/${recordId}`, {
+          method:"PATCH",
+          body:JSON.stringify({due_date:date})
+        });
+        const record = (records.ricefw || []).find(item => String(item.id) === String(recordId));
+        if (record) record.due_date = date;
+        render("ricefw");
+        renderTimeline();
+        notify(`RICEFW assigned to ${date}.`);
+      } catch (error) {
+        notify(error.message, true);
+      }
+    }
+    document.getElementById("timeline-prev").addEventListener("click", () => {
+      timelineMonth = new Date(timelineMonth.getFullYear(), timelineMonth.getMonth() - 1, 1);
+      renderTimeline();
+    });
+    document.getElementById("timeline-next").addEventListener("click", () => {
+      timelineMonth = new Date(timelineMonth.getFullYear(), timelineMonth.getMonth() + 1, 1);
+      renderTimeline();
+    });
+    document.getElementById("timeline-today").addEventListener("click", () => {
+      const now = new Date();
+      timelineMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+      renderTimeline();
+    });
+    document.getElementById("timeline-grid").addEventListener("click", event => {
+      const add = event.target.closest("[data-add-date]");
+      if (add) {
+        openTimelineDialog(add.dataset.addDate);
+        return;
+      }
+      const block = event.target.closest("[data-ricefw-id]");
+      if (block) {
+        const record = (records.ricefw || []).find(item => String(item.id) === block.dataset.ricefwId);
+        openTimelineDialog(record && record.due_date ? record.due_date : toLocalISO(new Date()), block.dataset.ricefwId);
+        return;
+      }
+      const walkthrough = event.target.closest("[data-walkthrough-id]");
+      if (walkthrough) {
+        const record = (records.ricefw || []).find(item => String(item.id) === walkthrough.dataset.walkthroughId);
+        if (record) openWorkflowDialog(record, "Scheduled to FD Walkthrough");
+        return;
+      }
+      const day = event.target.closest(".timeline-day");
+      if (day) openTimelineDialog(day.dataset.date);
+    });
+    document.getElementById("timeline-grid").addEventListener("dragstart", event => {
+      const block = event.target.closest("[data-ricefw-id]");
+      if (!block) return;
+      block.classList.add("dragging");
+      event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.setData("text/plain", block.dataset.ricefwId);
+    });
+    document.getElementById("timeline-grid").addEventListener("dragend", event => {
+      const block = event.target.closest("[data-ricefw-id]");
+      if (block) block.classList.remove("dragging");
+      document.querySelectorAll(".timeline-day.drop-target").forEach(day => day.classList.remove("drop-target"));
+    });
+    document.getElementById("timeline-grid").addEventListener("dragover", event => {
+      const day = event.target.closest(".timeline-day");
+      if (!day) return;
+      event.preventDefault();
+      document.querySelectorAll(".timeline-day.drop-target").forEach(item => item.classList.remove("drop-target"));
+      day.classList.add("drop-target");
+    });
+    document.getElementById("timeline-grid").addEventListener("drop", async event => {
+      const day = event.target.closest(".timeline-day");
+      if (!day) return;
+      event.preventDefault();
+      const recordId = event.dataTransfer.getData("text/plain");
+      if (recordId) await assignRicefwDate(recordId, day.dataset.date);
+    });
+    document.getElementById("timeline-date").addEventListener("change", event => {
+      document.getElementById("timeline-dialog-description").textContent =
+        `Assign one RICEFW to ${event.target.value}. Multiple RICEFWs can share this date.`;
+    });
+    document.getElementById("timeline-form").addEventListener("submit", async event => {
+      event.preventDefault();
+      const recordId = document.getElementById("timeline-ricefw").value;
+      const date = document.getElementById("timeline-date").value;
+      document.getElementById("timeline-dialog").close();
+      await assignRicefwDate(recordId, date);
+    });
+    document.getElementById("timeline-cancel").addEventListener("click", () =>
+      document.getElementById("timeline-dialog").close()
+    );
+    document.getElementById("reminder-close").addEventListener("click", () =>
+      document.getElementById("ricefw-reminders").close()
+    );
+    document.getElementById("reminder-items").addEventListener("click", event => {
+      const button = event.target.closest("[data-review-ricefw]");
+      if (!button) return;
+      const record = (records.ricefw || []).find(item => String(item.id) === button.dataset.reviewRicefw);
+      if (!record) return;
+      document.getElementById("ricefw-reminders").close();
+      const card = document.getElementById(`ricefw-record-${record.id}`);
+      card.scrollIntoView({behavior:"smooth", block:"center"});
+      card.querySelector('[data-status-kind="ricefw"]').focus({preventScroll:true});
+    });
+    document.getElementById("export-effort").addEventListener("click", () => {
+      const entries = [...(records.effort || [])].sort((a, b) =>
+        a.work_date.localeCompare(b.work_date) || String(a.ricefw_id).localeCompare(String(b.ricefw_id))
+      );
+      if (!entries.length) return notify("Log effort before exporting a timesheet.", true);
+      const quote = value => `"${String(value ?? "").replace(/"/g, '""')}"`;
+      const csv = [
+        ["Work date", "RICEFW ID", "Activity", "Hours", "Summary"],
+        ...entries.map(item => [item.work_date, item.ricefw_id || "", item.activity, item.hours, item.summary])
+      ].map(row => row.map(quote).join(",")).join("\r\n");
+      const blob = new Blob(["\uFEFF", csv], {type:"text/csv;charset=utf-8"});
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `abap-timesheet-${toLocalISO(new Date()).slice(0, 7)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      notify(`${entries.length} effort entries exported.`);
+    });
+    async function load() {
+      try {
+        const result = await api("/api/abap/data");
+        records = result.records;
+        invitationCC = result.invitation_cc || "";
+        document.getElementById("invitation-cc").value = invitationCC;
+        kinds.forEach(render);
+        renderEffortSummary();
+        if (!document.querySelector('[data-kind="effort"] [name="work_date"]').value) {
+          document.querySelector('[data-kind="effort"] [name="work_date"]').value = toLocalISO(new Date());
+        }
+        updateStats();
+        renderTimeline();
+        document.getElementById("scratchpad").value = result.scratchpad || "";
+        showRicefwReminders();
+      } catch (error) { notify(error.message, true); }
+    }
+    document.querySelectorAll("form[data-kind]").forEach(form => form.addEventListener("submit", async event => {
+      event.preventDefault();
+      const kind = form.dataset.kind;
+      const payload = Object.fromEntries(new FormData(form).entries());
+      Object.keys(payload).forEach(key => { if (!payload[key]) delete payload[key]; });
+      try {
+        await api(`/api/abap/${kind}`, {method:"POST", body:JSON.stringify(payload)});
+        form.reset();
+        if (kind === "effort") form.elements.work_date.value = toLocalISO(new Date());
+        await load();
+        notify("Saved to your ABAP workspace.");
+      } catch (error) { notify(error.message, true); }
+    }));
+    document.addEventListener("click", async event => {
+      const button = event.target.closest("[data-delete]");
+      if (!button) return;
+      const [kind, id] = button.dataset.delete.split(":");
+      try {
+        await api(`/api/abap/${kind}/${id}`, {method:"DELETE"});
+        records[kind] = records[kind].filter(item => String(item.id) !== id);
+        render(kind); updateStats();
+        if (kind === "effort") renderEffortSummary();
+        if (kind === "ricefw") renderTimeline();
+        notify("Record deleted.");
+      } catch (error) { notify(error.message, true); }
+    });
+    document.addEventListener("change", async event => {
+      const select = event.target.closest("[data-status]");
+      if (!select) return;
+      const kind = select.dataset.statusKind;
+      const record = (records[kind] || []).find(entry => String(entry.id) === select.dataset.status);
+      if (!record) return;
+      if (kind === "ricefw") {
+        const target = select.value;
+        if (emailStages.has(target)) {
+          pendingWorkflow = {record, select, target};
+          openWorkflowDialog(record, target);
+          return;
+        }
+        await updateRicefwStatus(record, target, {});
+        return;
+      }
+      try {
+        await api(`/api/abap/${kind}/${select.dataset.status}`, {method:"PATCH", body:JSON.stringify({status:select.value})});
+        record.status = select.value;
+        render(kind); updateStats(); notify("Status updated.");
+      } catch (error) { notify(error.message, true); load(); }
+    });
+    function openWorkflowDialog(record, target) {
+      const scheduled = target === "Scheduled to FD Walkthrough";
+      document.getElementById("workflow-heading").textContent =
+        scheduled ? "Schedule FD walkthrough" : "Prepare completion email";
+      document.getElementById("workflow-description").textContent = scheduled
+        ? `Set the meeting time for ${record.ricefw_id} · ${record.title}. This downloads a calendar file and opens an email draft; it does not create a Teams meeting link or send email automatically.`
+        : `Prepare a completion update for ${record.ricefw_id} · ${record.title}. Review the draft before sending.`;
+      document.getElementById("workflow-email").value = record.functional_email || "";
+      document.getElementById("walkthrough-fields").hidden = !scheduled;
+      document.getElementById("workflow-start").value = record.walk_start || "";
+      document.getElementById("workflow-start").required = scheduled;
+      document.getElementById("workflow-duration").value = record.walk_duration || "60";
+      document.getElementById("workflow-cc-note").textContent =
+        invitationCC ? `Default CC: ${invitationCC}` : "No default CC configured. Set it in Reminders & standup.";
+      document.getElementById("workflow-dialog").showModal();
+      document.getElementById("workflow-email").focus();
+    }
+    async function updateRicefwStatus(record, target, extra) {
+      try {
+        const updated = await api(`/api/abap/ricefw/${record.id}`, {
+          method:"PATCH", body:JSON.stringify({stage:target, ...extra})
+        });
+        Object.assign(record, updated);
+        render("ricefw"); updateStats();
+        renderTimeline();
+        if (emailStages.has(target)) {
+          if (target === "Scheduled to FD Walkthrough") {
+            const response = await fetch(`/api/abap/ricefw/${record.id}/invite.ics`);
+            if (!response.ok) {
+              const error = await response.json();
+              throw new Error(error.error || "Could not create the calendar invite.");
+            }
+            const blob = await response.blob();
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = `${record.ricefw_id}-fd-walkthrough.ics`;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+          }
+          openEmailDraft(record, target);
+          notify("Email draft prepared. Review it and click Send in your mail app.");
+        } else {
+          notify("RICEFW status updated.");
+        }
+      } catch (error) {
+        notify(error.message, true);
+        await load();
+      }
+    }
+    function openEmailDraft(record, status) {
+      const scheduled = status === "Scheduled to FD Walkthrough";
+      const subject = scheduled
+        ? `FD walkthrough | ${record.ricefw_id} - ${record.title}`
+        : `RICEFW update | ${record.ricefw_id} - ${record.title} | ${status}`;
+      const lines = [
+        `Hello,`,
+        "",
+        scheduled
+          ? `Please join the FD walkthrough for ${record.ricefw_id} - ${record.title}.`
+          : `Status update: ${record.ricefw_id} - ${record.title} is now ${status}.`,
+        `Project: ${record.project || "Not specified"}`,
+        `SAP module: ${record.module || "Not specified"}`,
+      ];
+      if (scheduled) {
+        lines.push(
+          `Date and time: ${record.walk_start.replace("T", " ")}`,
+          `Duration: ${record.walk_duration} minutes`,
+          "",
+          "The calendar invite (.ics) has been downloaded. Attach it to this email to share the meeting details."
+        );
+      }
+      lines.push("", "Regards");
+      const params = new URLSearchParams({
+        subject,
+        body:lines.join("\n"),
+        cc:invitationCC.replace(/;\s*/g, ",")
+      });
+      window.location.href = `mailto:${encodeURIComponent(record.functional_email)}?${params}`;
+    }
+    document.getElementById("workflow-form").addEventListener("submit", async event => {
+      event.preventDefault();
+      if (!pendingWorkflow) return;
+      const {record, target} = pendingWorkflow;
+      const extra = {
+        functional_email:document.getElementById("workflow-email").value.trim()
+      };
+      if (target === "Scheduled to FD Walkthrough") {
+        extra.walk_start = document.getElementById("workflow-start").value;
+        extra.walk_duration = document.getElementById("workflow-duration").value;
+        if (!extra.walk_start) {
+          document.getElementById("workflow-start").focus();
+          return;
+        }
+      }
+      document.getElementById("workflow-dialog").close();
+      pendingWorkflow = null;
+      await updateRicefwStatus(record, target, extra);
+    });
+    document.getElementById("workflow-cancel").addEventListener("click", () => {
+      document.getElementById("workflow-dialog").close();
+    });
+    document.getElementById("workflow-dialog").addEventListener("close", () => {
+      if (pendingWorkflow) {
+        pendingWorkflow.select.value = pendingWorkflow.record.stage;
+        pendingWorkflow = null;
+      }
+    });
+    document.getElementById("invitation-settings").addEventListener("submit", async event => {
+      event.preventDefault();
+      try {
+        const result = await api("/api/abap/invitation-settings", {
+          method:"POST",
+          body:JSON.stringify({cc:document.getElementById("invitation-cc").value})
+        });
+        invitationCC = result.cc;
+        document.getElementById("invitation-cc").value = invitationCC;
+        notify("Default invitation CC saved.");
+      } catch (error) { notify(error.message, true); }
+    });
+    document.getElementById("search").addEventListener("input", () => kinds.forEach(render));
+    document.getElementById("make-report").addEventListener("click", () => {
+      const tasks = records.task || [];
+      const lines = ["Daily ABAP update", "", "Completed:"];
+      const done = tasks.filter(x=>x.status === "Done");
+      lines.push(...(done.length ? done.map(x=>`- ${x.title}${x.ricefw_id ? ` (${x.ricefw_id})` : ""}`) : ["- None logged"]));
+      lines.push("", "In progress:");
+      const active = tasks.filter(x=>x.status === "In Progress" || x.status === "To Do");
+      lines.push(...(active.length ? active.map(x=>`- ${x.title}${x.ricefw_id ? ` (${x.ricefw_id})` : ""}${x.due_date ? ` — due ${x.due_date}` : ""}`) : ["- None logged"]));
+      lines.push("", "Blockers:");
+      const blocked = tasks.filter(x=>x.status === "Waiting On");
+      lines.push(...(blocked.length ? blocked.map(x=>`- ${x.title}${x.blocker ? ` — waiting on ${x.blocker}` : ""}`) : ["- None logged"]));
+      document.getElementById("report").value = lines.join("\n");
+      notify("Standup update generated.");
+    });
+    document.getElementById("copy-report").addEventListener("click", async () => {
+      const report = document.getElementById("report").value;
+      if (!report) return notify("Generate an update first.", true);
+      try { await navigator.clipboard.writeText(report); notify("Update copied."); }
+      catch (_) { notify("Clipboard access was blocked by the browser.", true); }
+    });
+    let scratchTimer;
+    document.getElementById("scratchpad").addEventListener("input", event => {
+      clearTimeout(scratchTimer);
+      document.getElementById("scratch-state").textContent = "Unsaved changes…";
+      const text = event.target.value;
+      scratchTimer = setTimeout(async () => {
+        try {
+          await api("/api/abap/scratchpad", {method:"POST", body:JSON.stringify({text})});
+          document.getElementById("scratch-state").textContent = "Saved";
+        } catch (error) {
+          document.getElementById("scratch-state").textContent = "Save failed";
+          notify(error.message, true);
+        }
+      }, 500);
+    });
+    load();
+  </script>
+</body>
+</html>

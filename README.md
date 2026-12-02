@@ -1,12 +1,42 @@
-# Budget Bulanan — local + hosted web app
+# ABAP Ops & Budget — local + hosted web app
 
-A budgeting app where a SQLite database (`budget.db`) is the single source of
-truth. The dashboard reads from it and writes back directly: edit any plan
-amount, add or delete individual line items, add or delete whole months. No
-Excel, no macros. Responsive — works on phone and desktop. Your 10 existing
-months (Sept 2025 – June 2026) are pre-loaded on first run.
+The signed-in home page is the **ABAP Ops & RICEFW Command Center**. Track
+RICEFW work, actions, transport requests, reminders, daily standup updates, and
+account-specific scratch notes. These tools and the budget tracker share the
+same SQLite database and login; ABAP workspace records are private to the
+signed-in account. The existing budget tracker remains available from its
+**Budget app** button at `/budget`.
+
+The budget tracker uses SQLite (`budget.db`) as its source of truth. Edit plan
+amounts, add or delete line items, or manage whole months. No Excel or macros.
+Your 10 existing months (Sept 2025 – June 2026) are pre-loaded on first run.
 
 **Features**
+- ABAP home dashboard with RICEFW portfolio, action list, transport log,
+  reminders, generated standup updates, and an autosaving developer scratchpad.
+- The ABAP tools are available at `/`; the budget app is available at `/budget`.
+- RICEFW statuses are **Assigned**, **Scheduled to FD Walkthrough**,
+  **In Development**, **Done (UT not done)**, and **Done (UT Done)**.
+  Existing older workflow stages are shown under their closest current status.
+- The RICEFW timeline is a month calendar. Click any date or the `+` control to
+  assign a RICEFW, click an existing block to change its date, or drag a block
+  to another date. Multiple RICEFWs can be assigned to the same date.
+- Opening the ABAP workspace shows a RICEFW follow-up popup for overdue or
+  today's target dates, past/upcoming walkthroughs, missing target dates, and
+  items marked done while UT is still outstanding. It appears once per page
+  opening and links directly to the item's status for review.
+- The effort log records hours by date, RICEFW, and activity, shows total and
+  current-month hours, and exports a CSV timesheet from the browser. It works
+  without an agent connection; the CSV is generated locally in the browser.
+- Add the functional consultant's email to each RICEFW. Scheduling an FD
+  walkthrough asks for its date, start time, and duration, then downloads a
+  calendar `.ics` file and opens a prefilled email draft. The two Done statuses
+  also open a prefilled completion email draft. Configure default CC recipients
+  once in **Reminders & standup**.
+- Email drafts are not sent automatically; review and send them in your mail
+  application. The `.ics` file can be opened/imported in Outlook or Teams, but
+  this does not connect Microsoft Graph, create a Teams meeting link, or sync
+  directly with a Teams calendar.
 - Per-expense budget (the planned amount) with an "actual spent" input.
 - Set your **payday** (day of month); each expense shows a recommended daily
   spend = (budget - spent) / days left until payday. Over-budget items flag in red.

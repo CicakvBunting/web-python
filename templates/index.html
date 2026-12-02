@@ -376,7 +376,8 @@ select{cursor:pointer}
     <div class="brand"><h1>Budget Bulanan</h1><div class="sub">{{ username }}{% if is_admin %} · admin{% endif %} · plan ledger</div></div>
     <div class="period-flag">Viewing<b id="flag">—</b>
       <div class="hdr-actions">
-        {% if is_admin %}<button class="btn ghost sm" id="tokenLink" title="Admin only: view or change the token new users must enter to register an account.">Reg. token</button>{% endif %}
+      <button class="btn ghost sm" onclick="location.href='/'" title="Return to the ABAP development tools.">ABAP tools</button>
+      {% if is_admin %}<button class="btn ghost sm" id="tokenLink" title="Admin only: view or change the token new users must enter to register an account.">Reg. token</button>{% endif %}
         <button class="btn ghost sm" id="signOutBtn" onclick="location.href='/logout'" title="Sign out of your account.">Sign out</button>
       </div>
     </div>
